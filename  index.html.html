@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChordFinder</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #121212;
+      color: #ffffff;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    h1 { color: #ff9800; font-size: 24px; }
+    input {
+      width: 85%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      font-size: 16px;
+      margin-bottom: 12px;
+      background: #242424;
+      color: white;
+    }
+    button {
+      width: 90%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: #ff9800;
+      color: #121212;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .result {
+      margin-top: 25px;
+      text-align: left;
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 12px;
+      white-space: pre-wrap;
+      font-family: monospace;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .chord { color: #ff9800; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <h1>🎸 Поиск Аккордов</h1>
+  <input type="text" id="songInput" placeholder="Введи название песни (например: Звезда по имени Солнце)">
+  <button onclick="findChords()">Найти аккорды</button>
+
+  <div id="output" class="result" style="display:none;"></div>
+
+  <script>
+    const songsDB = {
+      "звезда по имени солнце": `Кино — Звезда по имени Солнце\n\n<span class="chord">Am</span>                    <span class="chord">C</span>\nБелый снег, серый лед,\n<span class="chord">Dm</span>                   <span class="chord">G</span>\nНа растрескавшейся земле.\n<span class="chord">Am</span>                    <span class="chord">C</span>\nОдеялом лоскутным на ней —\n<span class="chord">Dm</span>                   <span class="chord">G</span>\nГород в дорожной петле.`,
+      "батарейка": `Жуки — Батарейка\n\n<span class="chord">Hm</span>              <span class="chord">A</span>\nХолодный ветер с дождем\n<span class="chord">G</span>               <span class="chord">F#</span>\nУсилился стократно.\n<span class="chord">Hm</span>              <span class="chord">A</span>\nВсе говорит об одном,\n<span class="chord">G</span>               <span class="chord">F#</span>\nЧто нет пути обратно.`
+    };
+
+    function findChords() {
+      const query = document.getElementById("songInput").value.toLowerCase().trim();
+      const output = document.getElementById("output");
+      output.style.display = "block";
+
+      if (!query) {
+        output.innerHTML = "Введи название песни, котик!";
+        return;
+      }
+
+      for (let key in songsDB) {
+        if (key.includes(query)) {
+          output.innerHTML = songsDB[key];
+          return;
+        }
+      }
+
+      const googleUrl = `https://google.com{encodeURIComponent(query + " аккорды текст")}`;
+      output.innerHTML = `В локальной базе пока нет, но вот быстрый поиск:\n\n👉 <a href="${googleUrl}" target="_blank" style="color:#ff9800;">Открыть аккорды для «${query}» в поиске</a>`;
+    }
+  </script>
+
+</body>
+</html>
