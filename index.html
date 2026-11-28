@@ -3,28 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ChordFinder</title>
+  <title>ChordFinder Pro</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #121212;
       color: #ffffff;
       margin: 0;
-      padding: 20px;
+      padding: 16px;
       text-align: center;
     }
-    h1 { color: #ff9800; font-size: 24px; }
+    h1 { color: #ff9800; font-size: 22px; margin-bottom: 12px; }
     input {
-      width: 85%;
+      width: 90%;
       padding: 14px;
       border-radius: 12px;
       border: none;
       font-size: 16px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       background: #242424;
       color: white;
+      box-sizing: border-box;
     }
-    button {
+    .main-btn {
       width: 90%;
       padding: 14px;
       border-radius: 12px;
@@ -35,55 +36,182 @@
       font-weight: bold;
       cursor: pointer;
     }
+    .transpose-bar {
+      display: none;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-top: 15px;
+      background: #1e1e1e;
+      padding: 10px;
+      border-radius: 12px;
+    }
+    .t-btn {
+      background: #333;
+      color: #ff9800;
+      border: 1px solid #ff9800;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
     .result {
-      margin-top: 25px;
+      margin-top: 15px;
       text-align: left;
       background: #1e1e1e;
       padding: 15px;
       border-radius: 12px;
       white-space: pre-wrap;
       font-family: monospace;
-      font-size: 15px;
+      font-size: 14px;
       line-height: 1.5;
+      overflow-x: auto;
     }
     .chord { color: #ff9800; font-weight: bold; }
+    .search-btn {
+      display: block;
+      text-align: center;
+      background: #ff9800;
+      color: #121212;
+      text-decoration: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-family: -apple-system, sans-serif;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+    .song-list {
+      margin-top: 20px;
+      text-align: left;
+      font-size: 13px;
+      color: #aaa;
+    }
+    .song-chip {
+      display: inline-block;
+      background: #242424;
+      color: #eee;
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin: 4px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
 
   <h1>🎸 Поиск Аккордов</h1>
-  <input type="text" id="songInput" placeholder="Введи название песни (например: Звезда по имени Солнце)">
-  <button onclick="findChords()">Найти аккорды</button>
+  <input type="text" id="songInput" placeholder="Название песни или исполнитель...">
+  <button class="main-btn" onclick="findChords()">Найти аккорды</button>
+
+  <div id="transposeBar" class="transpose-bar">
+    <span>Тональность:</span>
+    <button class="t-btn" onclick="changeTone(-1)">−</button>
+    <span id="toneVal" style="font-weight:bold; min-width:30px;">0</span>
+    <button class="t-btn" onclick="changeTone(1)">+</button>
+  </div>
 
   <div id="output" class="result" style="display:none;"></div>
 
+  <div class="song-list">
+    <div style="margin-bottom:6px; text-align:center;">Быстрый выбор из 26 песен:</div>
+    <div id="chipsContainer" style="text-align:center;"></div>
+  </div>
+
   <script>
     const songsDB = {
-      "звезда по имени солнце": `Кино — Звезда по имени Солнце\n\n<span class="chord">Am</span>                    <span class="chord">C</span>\nБелый снег, серый лед,\n<span class="chord">Dm</span>                   <span class="chord">G</span>\nНа растрескавшейся земле.\n<span class="chord">Am</span>                    <span class="chord">C</span>\nОдеялом лоскутным на ней —\n<span class="chord">Dm</span>                   <span class="chord">G</span>\nГород в дорожной петле.`,
-      "батарейка": `Жуки — Батарейка\n\n<span class="chord">Hm</span>              <span class="chord">A</span>\nХолодный ветер с дождем\n<span class="chord">G</span>               <span class="chord">F#</span>\nУсилился стократно.\n<span class="chord">Hm</span>              <span class="chord">A</span>\nВсе говорит об одном,\n<span class="chord">G</span>               <span class="chord">F#</span>\nЧто нет пути обратно.`
+      "звезда по имени солнце": "Кино — Звезда по имени Солнце\n\n[Am]                    [C]\nБелый снег, серый лед,\n[Dm]                   [G]\nНа растрескавшейся земле.",
+      "группа крови": "Кино — Группа крови\n\n[Em]                 [Am]\nТеплое место, но улицы ждут\n[C]          [D]       [Em]\nОтпечатков наших ног.",
+      "кукушка": "Кино — Кукушка\n\n[Am]               [C]\nПесен, еще не написанных, сколько?\n[G]          [Am]\nСкажи, кукушка, пропой.",
+      "пачка сигарет": "Кино — Пачка сигарет\n\n[Em]            [Am]\nЯ сижу и смотрю в чужое небо из чужого окна\n[C]              [D]\nИ не вижу ни одной знакомой звезды.",
+      "батарейка": "Жуки — Батарейка\n\n[Hm]              [A]\nХолодный ветер с дождем\n[G]               [F#]\nУсилился стократно.",
+      "лесник": "Король и Шут — Лесник\n\n[Am]              [F]\nЗамученный дорогой, я выбился из сил,\n[C]               [G]\nИ в доме лесника я ночлега попросил.",
+      "кукла колдуна": "Король и Шут — Кукла колдуна\n\n[Dm]              [Bb]\nТемный, мрачный коридор,\n[C]               [A]\nЯ на цыпочках, как вор.",
+      "прыгну со скалы": "Король и Шут — Прыгну со скалы\n\n[Am]            [F]\nС головы сорвал ветер мой колпак,\n[C]             [G]\nЯ хотел любви, но вышло все не так.",
+      "выхода нет": "Сплин — Выхода нет\n\n[Am]        [F]        [C]        [G]\nСколько лет пройдет, все о том же гудят провода,\n[Am]        [F]        [C]        [G]\nВсе того же ждут самолеты.",
+      "орбит без сахара": "Сплин — Орбит без сахара\n\n[Em]            [C]\nОна жует свой орбит без сахара\n[G]             [D]\nИ вспоминает тех, о ком плакала.",
+      "мое сердце": "Сплин — Мое сердце\n\n[C]             [Am]\nМы не знали друг друга до этого лета,\n[F]             [G]\nМы болтались по свету, земле и воде.",
+      "все идет по плану": "Гражданская Оборона — Все идет по плану\n\n[Am]          [F]         [C]         [E]\nГраницы ключ переломлен пополам,\n[Am]          [F]         [C]         [E]\nА наш батюшка Ленин совсем усоп.",
+      "лирика": "Сектор Газа — Лирика\n\n[Am]              [Dm]\nСигарета мелькает во тьме,\n[G]               [C]       [E]\nВетер пепел в лицо швырнул мне.",
+      "туман": "Сектор Газа — Туман\n\n[Am]           [F]\nБыл тяжелый бой, вышли мы из огня,\n[C]            [G]\nНо впереди еще хуже ждет западня.",
+      "пора домой": "Сектор Газа — Пора домой\n\n[C]             [G]\nВечерняя заря, еще не видно звезд,\n[Am]            [F]\nА мы уже идем на наш последний пост.",
+      "сансара": "Баста — Сансара\n\n[Am]              [F]\nДелай вопреки, делай от руки,\n[C]               [G]\nМир переверни, небо опрокинь.",
+      "медлячок": "Баста — Медлячок\n\n[Am]              [Dm]\nВыпускной, и ты в красивом платьице,\n[G]               [C]\nИ тебе, наверное, кажется...",
+      "вахтерам": "Бумбокс — Вахтерам\n\n[Am]            [Dm]\nЯ помню белые обои, черная посуда,\n[E]             [Am]\nНас в хрущевке двое, кто мы и откуда?",
+      "районные кварталы": "Звери — Районы-кварталы\n\n[Am]          [F]\nВсе, что тебя касается,\n[C]           [G]\nВсе, что меня касается.",
+      "до скорой встречи": "Звери — До скорой встречи\n\n[Em]          [C]\nРома, извини, но мне надо бежать,\n[G]           [D]\nДела, сама понимаешь.",
+      "прогулки по воде": "Наутилус Помпилиус — Прогулки по воде\n\n[G]              [D]\nС причала рыбачил апостол Андрей,\n[Em]             [C]\nА Спаситель ходил по воде.",
+      "я хочу быть с тобой": "Наутилус Помпилиус — Я хочу быть с тобой\n\n[Am]            [C]\nЯ пытался уйти от любви,\n[G]             [Am]\nЯ брал острую бритву и правил себя.",
+      "о любви": "Чиж & Co — О любви\n\n[G]              [D]\nНапиши мне письмо, хоть две строчки всего,\n[Em]             [C]\nЧтобы я иногда прочитать мог его.",
+      "беспечный ангел": "Ария — Беспечный ангел\n\n[Em]            [D]\nЭтот парень был из тех, кто просто любит жизнь,\n[C]             [D]          [Em]\nЛюбит праздники и громкий смех.",
+      "это все": "ДДТ — Это все\n\n[Am]            [F]\nПобледневшие листья окна\n[C]             [G]\nЗарастают прозрачной водой.",
+      "wonderwall": "Oasis — Wonderwall\n\n[Em7]          [G]\nToday is gonna be the day\n[Dsus4]        [A7sus4]\nThat they're gonna throw it back to you."
     };
+
+    const notesSharp = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const notesFlat  = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    let currentSongRaw = "";
+    let currentShift = 0;
+
+    const container = document.getElementById("chipsContainer");
+    Object.keys(songsDB).forEach(key => {
+      const chip = document.createElement("span");
+      chip.className = "song-chip";
+      chip.innerText = key.charAt(0).toUpperCase() + key.slice(1);
+      chip.onclick = () => {
+        document.getElementById("songInput").value = key;
+        findChords();
+      };
+      container.appendChild(chip);
+    });
+
+    function transposeChord(chord, shift) {
+      return chord.replace(/^([A-H][#b]?)(.*)$/, (match, root, suffix) => {
+        let normalized = root === "H" ? "B" : (root === "Hb" ? "Bb" : root);
+        let idx = notesSharp.indexOf(normalized);
+        if (idx === -1) idx = notesFlat.indexOf(normalized);
+        if (idx === -1) return match;
+        let newIdx = (idx + shift + 120) % 12;
+        return notesSharp[newIdx] + suffix;
+      });
+    }
+
+    function renderSong() {
+      const output = document.getElementById("output");
+      const rendered = currentSongRaw.replace(/\[([^\]]+)\]/g, (m, ch) => {
+        return `<span class="chord">${transposeChord(ch, currentShift)}</span>`;
+      });
+      output.innerHTML = rendered;
+      document.getElementById("toneVal").innerText = (currentShift > 0 ? "+" : "") + currentShift;
+    }
+
+    function changeTone(delta) {
+      currentShift += delta;
+      renderSong();
+    }
 
     function findChords() {
       const query = document.getElementById("songInput").value.toLowerCase().trim();
       const output = document.getElementById("output");
+      const tBar = document.getElementById("transposeBar");
       output.style.display = "block";
 
       if (!query) {
+        tBar.style.display = "none";
         output.innerHTML = "Введи название песни, котик!";
         return;
       }
 
       for (let key in songsDB) {
-        if (key.includes(query)) {
-          output.innerHTML = songsDB[key];
+        if (key.includes(query) || songsDB[key].toLowerCase().includes(query)) {
+          currentSongRaw = songsDB[key];
+          currentShift = 0;
+          tBar.style.display = "flex";
+          renderSong();
           return;
         }
       }
 
-      const googleUrl = `https://google.com{encodeURIComponent(query + " аккорды текст")}`;
-      output.innerHTML = `В локальной базе пока нет, но вот быстрый поиск:\n\n👉 <a href="${googleUrl}" target="_blank" style="color:#ff9800;">Открыть аккорды для «${query}» в поиске</a>`;
-    }
-  </script>
-
-</body>
-</html>
+      tBar.style.display = "none";
+      const yandexUrl = `https://yandex.ru{encodeURIComponent(query + " аккорды текст песни")}`;
+      const amdmUrl = `https://amdm.ru{encodeURIComponent(query)}`;
